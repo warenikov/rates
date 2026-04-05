@@ -1,12 +1,12 @@
-package grinex
+package rates
 
 import (
 	"fmt"
 	"strconv"
 )
 
-// TopN returns the price at position n (0-based) in the prices slice.
-func TopN(prices []string, n int) (float64, error) {
+// topN returns the price at position n (0-based) in the prices slice.
+func topN(prices []string, n int) (float64, error) {
 	if len(prices) == 0 {
 		return 0, ErrEmptyOrderBook
 	}
@@ -22,8 +22,8 @@ func TopN(prices []string, n int) (float64, error) {
 	return price, nil
 }
 
-// AvgNM returns the average price across positions n to m (inclusive).
-func AvgNM(prices []string, n, m int) (float64, error) {
+// avgNM returns the average price across positions n to m (inclusive).
+func avgNM(prices []string, n, m int) (float64, error) {
 	if len(prices) == 0 {
 		return 0, ErrEmptyOrderBook
 	}

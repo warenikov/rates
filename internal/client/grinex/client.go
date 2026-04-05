@@ -36,41 +36,39 @@ func NewTestClient(http *resty.Client, url string, log *zap.Logger) *Client {
 }
 
 // FetchOrderBook fetches the current order book from Grinex API.
-func (c *Client) FetchOrderBook() (*OrderBook, error) {
+// Returns raw price strings as received from the exchange.
+func (c *Client) FetchOrderBook() (asks []string, bids []string, timestamp int64, err error) {
 	c.log.Debug("fetching order book", zap.String("url", c.baseURL))
 
 	var resp orderBookResponse
-	r, err := c.http.R().
+	r, restyErr := c.http.R().
 		SetResult(&resp).
 		Get(c.baseURL)
-	if err != nil {
-		return nil, fmt.Errorf("fetch order book (url=%s): %w", c.baseURL, ErrRequest)
+	if restyErr != nil {
+		return nil, nil, 0, fmt.Errorf("fetch order book (url=%s): %w", c.baseURL, ErrRequest)
 	}
 	if r.IsError() {
-		return nil, fmt.Errorf("fetch order book (url=%s, status=%d): %w", c.baseURL, r.StatusCode(), ErrRequest)
+		return nil, nil, 0, fmt.Errorf("fetch order book (url=%s, status=%d): %w", c.baseURL, r.StatusCode(), ErrRequest)
 	}
-
 	if len(resp.Asks) == 0 || len(resp.Bids) == 0 {
-		return nil, fmt.Errorf("fetch order book (url=%s): %w", c.baseURL, ErrInvalidResponse)
+		return nil, nil, 0, fmt.Errorf("fetch order book (url=%s): %w", c.baseURL, ErrInvalidResponse)
 	}
 
-	book := &OrderBook{
-		Timestamp: resp.Timestamp,
-		Asks:      make([]string, len(resp.Asks)),
-		Bids:      make([]string, len(resp.Bids)),
-	}
+	asks = make([]string, len(resp.Asks))
 	for i, e := range resp.Asks {
-		book.Asks[i] = e.Price
+		asks[i] = e.Price
 	}
+
+	bids = make([]string, len(resp.Bids))
 	for i, e := range resp.Bids {
-		book.Bids[i] = e.Price
+		bids[i] = e.Price
 	}
 
 	c.log.Debug("order book fetched",
-		zap.Int("asks", len(book.Asks)),
-		zap.Int("bids", len(book.Bids)),
-		zap.Int64("timestamp", book.Timestamp),
+		zap.Int("asks", len(asks)),
+		zap.Int("bids", len(bids)),
+		zap.Int64("timestamp", resp.Timestamp),
 	)
 
-	return book, nil
+	return asks, bids, resp.Timestamp, nil
 }

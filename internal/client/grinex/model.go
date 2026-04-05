@@ -14,10 +14,3 @@ type orderBookResponse struct {
 	Asks      []orderEntry `json:"asks"`
 	Bids      []orderEntry `json:"bids"`
 }
-
-// OrderBook holds the parsed prices from the Grinex API response.
-type OrderBook struct {
-	Timestamp int64
-	Asks      []string
-	Bids      []string
-}

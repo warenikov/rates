@@ -1,4 +1,4 @@
-package grinex_test
+package rates
 
 import (
 	"errors"
@@ -6,67 +6,65 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/warenikov/rates/internal/client/grinex"
 )
 
 func TestTopN(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name      string
-		prices    []string
-		n         int
-		want      float64
-		wantErr   error
+		name    string
+		prices  []string
+		n       int
+		want    float64
+		wantErr error
 	}{
 		{
-			name:    "first element",
-			prices:  []string{"80.91", "81.00", "81.50"},
-			n:       0,
-			want:    80.91,
+			name:   "first element",
+			prices: []string{"80.91", "81.00", "81.50"},
+			n:      0,
+			want:   80.91,
 		},
 		{
-			name:    "middle element",
-			prices:  []string{"80.91", "81.00", "81.50"},
-			n:       1,
-			want:    81.00,
+			name:   "middle element",
+			prices: []string{"80.91", "81.00", "81.50"},
+			n:      1,
+			want:   81.00,
 		},
 		{
-			name:    "last element",
-			prices:  []string{"80.91", "81.00", "81.50"},
-			n:       2,
-			want:    81.50,
+			name:   "last element",
+			prices: []string{"80.91", "81.00", "81.50"},
+			n:      2,
+			want:   81.50,
 		},
 		{
-			name:    "single element",
-			prices:  []string{"99.99"},
-			n:       0,
-			want:    99.99,
+			name:   "single element",
+			prices: []string{"99.99"},
+			n:      0,
+			want:   99.99,
 		},
 		{
 			name:    "empty slice",
 			prices:  []string{},
 			n:       0,
-			wantErr: grinex.ErrEmptyOrderBook,
+			wantErr: ErrEmptyOrderBook,
 		},
 		{
-			name:    "n out of range positive",
+			name:    "n out of range",
 			prices:  []string{"80.91"},
 			n:       1,
-			wantErr: grinex.ErrIndexOutOfRange,
+			wantErr: ErrIndexOutOfRange,
 		},
 		{
 			name:    "n negative",
 			prices:  []string{"80.91"},
 			n:       -1,
-			wantErr: grinex.ErrIndexOutOfRange,
+			wantErr: ErrIndexOutOfRange,
 		},
 		{
 			name:    "invalid price format",
 			prices:  []string{"not-a-number"},
 			n:       0,
-			wantErr: grinex.ErrInvalidPriceFormat,
+			wantErr: ErrInvalidPriceFormat,
 		},
 	}
 
@@ -74,7 +72,7 @@ func TestTopN(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := grinex.TopN(tt.prices, tt.n)
+			got, err := topN(tt.prices, tt.n)
 
 			if tt.wantErr != nil {
 				require.Error(t, err)
@@ -125,42 +123,42 @@ func TestAvgNM(t *testing.T) {
 			prices:  []string{},
 			n:       0,
 			m:       0,
-			wantErr: grinex.ErrEmptyOrderBook,
+			wantErr: ErrEmptyOrderBook,
 		},
 		{
 			name:    "n out of range",
 			prices:  []string{"80.00"},
 			n:       1,
 			m:       1,
-			wantErr: grinex.ErrIndexOutOfRange,
+			wantErr: ErrIndexOutOfRange,
 		},
 		{
 			name:    "m out of range",
 			prices:  []string{"80.00", "82.00"},
 			n:       0,
 			m:       2,
-			wantErr: grinex.ErrIndexOutOfRange,
+			wantErr: ErrIndexOutOfRange,
 		},
 		{
 			name:    "m less than n",
 			prices:  []string{"80.00", "82.00", "84.00"},
 			n:       2,
 			m:       1,
-			wantErr: grinex.ErrIndexOutOfRange,
+			wantErr: ErrIndexOutOfRange,
 		},
 		{
 			name:    "n negative",
 			prices:  []string{"80.00"},
 			n:       -1,
 			m:       0,
-			wantErr: grinex.ErrIndexOutOfRange,
+			wantErr: ErrIndexOutOfRange,
 		},
 		{
 			name:    "invalid price format",
 			prices:  []string{"80.00", "bad", "84.00"},
 			n:       0,
 			m:       2,
-			wantErr: grinex.ErrInvalidPriceFormat,
+			wantErr: ErrInvalidPriceFormat,
 		},
 	}
 
@@ -168,7 +166,7 @@ func TestAvgNM(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := grinex.AvgNM(tt.prices, tt.n, tt.m)
+			got, err := avgNM(tt.prices, tt.n, tt.m)
 
 			if tt.wantErr != nil {
 				require.Error(t, err)

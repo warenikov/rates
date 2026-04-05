@@ -15,43 +15,43 @@ import (
 	"github.com/warenikov/rates/internal/client/grinex"
 )
 
-func newTestClient(t *testing.T, handler http.HandlerFunc) (*grinex.Client, *httptest.Server) {
+func newTestClient(t *testing.T, handler http.HandlerFunc) *grinex.Client {
 	t.Helper()
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	client := grinex.NewTestClient(resty.New(), srv.URL, zap.NewNop())
-	return client, srv
+	return grinex.NewTestClient(resty.New(), srv.URL, zap.NewNop())
+}
+
+func validBody(t *testing.T, asks, bids []map[string]string, ts int64) []byte {
+	t.Helper()
+	b, err := json.Marshal(map[string]any{
+		"timestamp": ts,
+		"asks":      asks,
+		"bids":      bids,
+	})
+	require.NoError(t, err)
+	return b
 }
 
 func TestClient_FetchOrderBook(t *testing.T) {
 	t.Parallel()
 
-	validBody := func(asks, bids []map[string]string) []byte {
-		t.Helper()
-		b, err := json.Marshal(map[string]any{
-			"timestamp": int64(1775387540),
-			"asks":      asks,
-			"bids":      bids,
-		})
-		require.NoError(t, err)
-		return b
-	}
-
 	tests := []struct {
-		name        string
-		handler     http.HandlerFunc
-		wantAsks    []string
-		wantBids    []string
-		wantTS      int64
-		wantErr     error
+		name      string
+		handler   http.HandlerFunc
+		wantAsks  []string
+		wantBids  []string
+		wantTS    int64
+		wantErr   error
 	}{
 		{
 			name: "success",
 			handler: func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write(validBody(
+				_, _ = w.Write(validBody(t,
 					[]map[string]string{{"price": "80.91", "volume": "503.0", "amount": "40697.73"}},
 					[]map[string]string{{"price": "80.90", "volume": "100.0", "amount": "8090.0"}},
+					1775387540,
 				))
 			},
 			wantAsks: []string{"80.91"},
@@ -69,9 +69,10 @@ func TestClient_FetchOrderBook(t *testing.T) {
 			name: "empty asks",
 			handler: func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write(validBody(
+				_, _ = w.Write(validBody(t,
 					[]map[string]string{},
 					[]map[string]string{{"price": "80.90"}},
+					1775387540,
 				))
 			},
 			wantErr: grinex.ErrInvalidResponse,
@@ -80,9 +81,10 @@ func TestClient_FetchOrderBook(t *testing.T) {
 			name: "empty bids",
 			handler: func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write(validBody(
+				_, _ = w.Write(validBody(t,
 					[]map[string]string{{"price": "80.91"}},
 					[]map[string]string{},
+					1775387540,
 				))
 			},
 			wantErr: grinex.ErrInvalidResponse,
@@ -93,8 +95,8 @@ func TestClient_FetchOrderBook(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			client, _ := newTestClient(t, tt.handler)
-			book, err := client.FetchOrderBook()
+			client := newTestClient(t, tt.handler)
+			asks, bids, ts, err := client.FetchOrderBook()
 
 			if tt.wantErr != nil {
 				require.Error(t, err)
@@ -103,9 +105,9 @@ func TestClient_FetchOrderBook(t *testing.T) {
 			}
 
 			require.NoError(t, err)
-			assert.Equal(t, tt.wantAsks, book.Asks)
-			assert.Equal(t, tt.wantBids, book.Bids)
-			assert.Equal(t, tt.wantTS, book.Timestamp)
+			assert.Equal(t, tt.wantAsks, asks)
+			assert.Equal(t, tt.wantBids, bids)
+			assert.Equal(t, tt.wantTS, ts)
 		})
 	}
 }
