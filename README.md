@@ -82,12 +82,49 @@ grpcurl -plaintext localhost:50051 rates.v1.RatesService/Healthcheck
 
 | Переменная окружения | Флаг               | По умолчанию                                                  | Описание                                          |
 |----------------------|--------------------|---------------------------------------------------------------|---------------------------------------------------|
-| `GRPC_HOST`          | `--grpc-host`      | `0.0.0.0`                                                     | Адрес для прослушивания gRPC-сервера              |
-| `GRPC_PORT`          | `--grpc-port`      | `50051`                                                       | Порт gRPC-сервера                                 |
-| `DB_DSN`             | `--db-dsn`         | `postgres://rates:rates@localhost:5432/rates?sslmode=disable` | Строка подключения к PostgreSQL                   |
-| `LOG_LEVEL`          | `--log-level`      | `info`                                                        | Уровень логирования: `debug`, `info`, `warn`, `error` |
-| `LOG_FORMAT`         | `--log-format`     | `json`                                                        | Формат логов: `json` (production) или `text` (development) |
-| `FETCH_TIMEOUT`      | `--fetch-timeout`  | `5s`                                                          | Таймаут HTTP-запроса к Grinex (например `5s`, `500ms`) |
+| `GRPC_HOST`          | `--grpc-host`        | `0.0.0.0`                                                     | Адрес для прослушивания gRPC-сервера                      |
+| `GRPC_PORT`          | `--grpc-port`        | `50051`                                                       | Порт gRPC-сервера                                         |
+| `METRICS_HOST`       | `--metrics-host`     | `0.0.0.0`                                                     | Адрес HTTP-сервера метрик                                 |
+| `METRICS_PORT`       | `--metrics-port`     | `9090`                                                        | Порт HTTP-сервера метрик                                  |
+| `DB_DSN`             | `--db-dsn`           | `postgres://rates:rates@localhost:5432/rates?sslmode=disable` | Строка подключения к PostgreSQL                           |
+| `LOG_LEVEL`          | `--log-level`        | `info`                                                        | Уровень логирования: `debug`, `info`, `warn`, `error`     |
+| `LOG_FORMAT`         | `--log-format`       | `json`                                                        | Формат логов: `json` (production) или `text` (development)|
+| `FETCH_TIMEOUT`      | `--fetch-timeout`    | `5s`                                                          | Таймаут HTTP-запроса к Grinex (например `5s`, `500ms`)   |
+| `TRACING_ENABLED`    | `--tracing-enabled`  | `false`                                                       | Включить OpenTelemetry трейсинг                           |
+| `TRACING_ENDPOINT`   | `--tracing-endpoint` | `http://localhost:4318`                                       | OTLP HTTP endpoint коллектора                             |
+
+## Метрики (Prometheus)
+
+Сервис экспортирует метрики на `GET :9090/metrics` (порт задаётся через `METRICS_PORT`).
+
+| Метрика | Тип | Labels | Описание |
+|---|---|---|---|
+| `rates_grpc_requests_total` | counter | `method`, `code` | Число gRPC-запросов по методу и gRPC-статусу |
+| `rates_grpc_request_duration_seconds` | histogram | `method` | Время выполнения gRPC-запроса |
+| `rates_grinex_requests_total` | counter | `status` (`ok`/`error`) | Число HTTP-запросов к Grinex API |
+| `rates_grinex_request_duration_seconds` | histogram | — | Время HTTP-запроса к Grinex |
+| `rates_db_saves_total` | counter | `status` (`ok`/`error`) | Число операций сохранения в БД |
+
+## Трейсинг (OpenTelemetry)
+
+По умолчанию трейсинг отключён. Для включения установите `TRACING_ENABLED=true` и укажите адрес OTLP-коллектора через `TRACING_ENDPOINT` (Jaeger, Grafana Tempo и др.).
+
+Трейсы создаются на трёх уровнях:
+- **gRPC** — span на каждый входящий запрос через `otelgrpc.NewServerHandler()`
+- **Grinex client** — дочерний span `FetchOrderBook` на каждый HTTP-запрос к бирже
+- **PostgreSQL** — дочерние span-ы на каждый запрос к БД через плагин `otelgorm` (автоматически, без изменений в коде репозитория)
+
+Пример цепочки спанов для одного вызова `GetRates`:
+```
+rates.v1.RatesService/GetRates
+  └─ FetchOrderBook
+  └─ gorm.Create
+```
+
+Для локальной проверки можно поднять Jaeger:
+```bash
+docker run --rm -d -p 4318:4318 -p 16686:16686 jaegertracing/all-in-one:latest
+```
 
 ## Make-цели
 
@@ -154,9 +191,12 @@ rates/
 ├── api/proto/rates/v1/rates.proto     # gRPC-контракт
 ├── cmd/rates/main.go                  # точка входа, DI, graceful shutdown
 ├── internal/
+│   ├── app/                           # App struct: DI, запуск серверов, graceful shutdown
 │   ├── config/                        # загрузка конфигурации (defaults→env→flags)
 │   ├── logger/                        # обёртка над zap: layer= поле, json/text форматы
-│   ├── controller/grpc/               # gRPC-сервер, маппинг proto↔domain, интерфейс RateService
+│   ├── metrics/                       # Prometheus-метрики (регистрация через promauto)
+│   ├── tracing/                       # OTel TracerProvider, OTLP HTTP экспортер
+│   ├── controller/grpc/               # gRPC-сервер, маппинг proto↔service, интерфейс RateService
 │   ├── service/rates/                 # бизнес-логика, калькулятор, интерфейсы GrinexClient+RateRepository
 │   ├── repository/postgres/           # GORM, AutoMigrate, сохранение ставок
 │   └── client/grinex/                 # HTTP-клиент Grinex API (resty)
