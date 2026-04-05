@@ -2,6 +2,8 @@ BINARY_NAME := rates
 CMD_PATH    := ./cmd/rates
 BIN_DIR     := bin
 
+export PATH := $(PATH):$(shell go env GOPATH)/bin
+
 PROTO_SRC_DIR := api/proto
 PROTO_OUT_DIR := pkg/pb
 

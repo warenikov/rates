@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package rates.v1;
+
+option go_package = "github.com/warenikov/rates/pkg/pb/rates/v1;ratesv1";
+
+service RatesService {
+  rpc GetRates(GetRatesRequest) returns (GetRatesResponse);
+  rpc Healthcheck(HealthcheckRequest) returns (HealthcheckResponse);
+}
+
+// CalculationMethod defines the algorithm used to calculate ask/bid prices
+// from the Grinex order book.
+//
+//   - TOP_N:   takes the price at position N (0-based) in the sorted order book array.
+//   - AVG_N_M: calculates the average price across positions N to M (inclusive).
+enum CalculationMethod {
+  CALCULATION_METHOD_UNSPECIFIED = 0;
+  CALCULATION_METHOD_TOP_N       = 1;
+  CALCULATION_METHOD_AVG_N_M     = 2;
+}
+
+// GetRatesRequest specifies the calculation algorithm and its parameters.
+//
+// For TOP_N:   set method=CALCULATION_METHOD_TOP_N,   n=<position>, m is ignored.
+// For AVG_N_M: set method=CALCULATION_METHOD_AVG_N_M, n=<start>,    m=<end inclusive>.
+message GetRatesRequest {
+  CalculationMethod method = 1;
+  int32             n      = 2;
+  int32             m      = 3;
+}
+
+message GetRatesResponse {
+  string ask       = 1;
+  string bid       = 2;
+  int64  timestamp = 3;
+}
+
+message HealthcheckRequest {}
+
+message HealthcheckResponse {
+  bool ok = 1;
+}
