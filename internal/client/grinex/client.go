@@ -3,9 +3,12 @@ package grinex
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/go-resty/resty/v2"
 	"go.uber.org/zap"
+
+	"github.com/warenikov/rates/internal/metrics"
 )
 
 const defaultURL = "https://grinex.io/api/v1/spot/depth?symbol=usdta7a5"
@@ -41,20 +44,29 @@ func NewTestClient(http *resty.Client, url string, log *zap.Logger) *Client {
 func (c *Client) FetchOrderBook(ctx context.Context) (asks []string, bids []string, timestamp int64, err error) {
 	c.log.Debug("fetching order book", zap.String("url", c.baseURL))
 
+	start := time.Now()
 	var resp orderBookResponse
 	r, restyErr := c.http.R().
 		SetContext(ctx).
 		SetResult(&resp).
 		Get(c.baseURL)
+
+	metrics.GrinexRequestDuration.Observe(time.Since(start).Seconds())
+
 	if restyErr != nil {
+		metrics.GrinexRequestsTotal.WithLabelValues("error").Inc()
 		return nil, nil, 0, fmt.Errorf("fetch order book (url=%s): %w", c.baseURL, ErrRequest)
 	}
 	if r.IsError() {
+		metrics.GrinexRequestsTotal.WithLabelValues("error").Inc()
 		return nil, nil, 0, fmt.Errorf("fetch order book (url=%s, status=%d): %w", c.baseURL, r.StatusCode(), ErrRequest)
 	}
 	if len(resp.Asks) == 0 || len(resp.Bids) == 0 {
+		metrics.GrinexRequestsTotal.WithLabelValues("error").Inc()
 		return nil, nil, 0, fmt.Errorf("fetch order book (url=%s): %w", c.baseURL, ErrInvalidResponse)
 	}
+
+	metrics.GrinexRequestsTotal.WithLabelValues("ok").Inc()
 
 	asks = make([]string, len(resp.Asks))
 	for i, e := range resp.Asks {

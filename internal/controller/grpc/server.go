@@ -3,10 +3,13 @@ package grpc
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/status"
 
+	"github.com/warenikov/rates/internal/metrics"
 	svcrates "github.com/warenikov/rates/internal/service/rates"
 	ratesv1 "github.com/warenikov/rates/pkg/pb/rates/v1"
 )
@@ -25,9 +28,19 @@ type Server struct {
 
 // NewServer creates a new gRPC Server and registers it.
 func NewServer(svc RateService, log *zap.Logger) *grpc.Server {
-	srv := grpc.NewServer()
+	srv := grpc.NewServer(grpc.UnaryInterceptor(metricsInterceptor))
 	ratesv1.RegisterRatesServiceServer(srv, &Server{svc: svc, log: log})
 	return srv
+}
+
+// metricsInterceptor records request count and duration for every unary gRPC call.
+func metricsInterceptor(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	start := time.Now()
+	resp, err := handler(ctx, req)
+	code := status.Code(err).String()
+	metrics.GRPCRequestsTotal.WithLabelValues(info.FullMethod, code).Inc()
+	metrics.GRPCRequestDuration.WithLabelValues(info.FullMethod).Observe(time.Since(start).Seconds())
+	return resp, err
 }
 
 // GetRates handles the GetRates gRPC request.

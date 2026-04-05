@@ -26,10 +26,13 @@ services:
     environment:
       GRPC_HOST: 0.0.0.0
       GRPC_PORT: 50051
+      METRICS_HOST: 0.0.0.0
+      METRICS_PORT: 9090
       DB_DSN: postgres://rates:rates@postgres:5432/rates?sslmode=disable
       LOG_LEVEL: info
       LOG_FORMAT: json
       FETCH_TIMEOUT: 5s
     ports:
       - "50051:50051"
+      - "9090:9090"
     restart: unless-stopped

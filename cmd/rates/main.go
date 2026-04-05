@@ -4,11 +4,14 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
+
 	"github.com/warenikov/rates/internal/client/grinex"
 	"github.com/warenikov/rates/internal/config"
 	grpcctrl "github.com/warenikov/rates/internal/controller/grpc"
@@ -86,6 +89,19 @@ func run() error {
 		return fmt.Errorf("listen (addr=%s): %w", addr, err)
 	}
 
+	// --- metrics HTTP server ---
+	metricsAddr := net.JoinHostPort(cfg.MetricsHost, cfg.MetricsPort)
+	metricsMux := http.NewServeMux()
+	metricsMux.Handle("/metrics", promhttp.Handler())
+	metricsServer := &http.Server{Addr: metricsAddr, Handler: metricsMux}
+
+	go func() {
+		mainLog.Info("metrics server starting", zap.String("addr", metricsAddr))
+		if err := metricsServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			mainLog.Error("metrics server error", zap.Error(err))
+		}
+	}()
+
 	// --- graceful shutdown ---
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -105,6 +121,7 @@ func run() error {
 	case <-ctx.Done():
 		mainLog.Info("shutdown signal received, stopping gRPC server")
 		grpcServer.GracefulStop()
+		metricsServer.Close() //nolint:errcheck
 		mainLog.Info("gRPC server stopped")
 	}
 

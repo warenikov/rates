@@ -8,6 +8,7 @@ import (
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 
+	"github.com/warenikov/rates/internal/metrics"
 	"github.com/warenikov/rates/internal/service/rates"
 )
 
@@ -37,8 +38,10 @@ func (r *Repository) Save(ctx context.Context, rate rates.Rate) error {
 	}
 
 	if err := r.db.WithContext(ctx).Create(&model).Error; err != nil {
+		metrics.DBSavesTotal.WithLabelValues("error").Inc()
 		return fmt.Errorf("save rate (ask=%f, bid=%f, ts=%d): %w", rate.Ask, rate.Bid, rate.Timestamp, ErrSaveFailed)
 	}
 
+	metrics.DBSavesTotal.WithLabelValues("ok").Inc()
 	return nil
 }

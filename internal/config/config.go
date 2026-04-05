@@ -16,6 +16,8 @@ import (
 type Config struct {
 	GRPCHost     string
 	GRPCPort     string
+	MetricsHost  string
+	MetricsPort  string
 	DBDSN        string
 	LogLevel     zapcore.Level
 	LogFormat    logger.Format
@@ -26,6 +28,8 @@ type Config struct {
 type rawConfig struct {
 	GRPCHost     string `env:"GRPC_HOST"`
 	GRPCPort     string `env:"GRPC_PORT"`
+	MetricsHost  string `env:"METRICS_HOST"`
+	MetricsPort  string `env:"METRICS_PORT"`
 	DBDSN        string `env:"DB_DSN"`
 	LogLevel     string `env:"LOG_LEVEL"`
 	LogFormat    string `env:"LOG_FORMAT"`
@@ -38,6 +42,8 @@ func defaults() rawConfig {
 	return rawConfig{
 		GRPCHost:     "0.0.0.0",
 		GRPCPort:     "50051",
+		MetricsHost:  "0.0.0.0",
+		MetricsPort:  "9090",
 		DBDSN:        "postgres://rates:rates@localhost:5432/rates?sslmode=disable",
 		LogLevel:     "info",
 		LogFormat:    "json",
@@ -67,6 +73,8 @@ func parseFlags(raw *rawConfig) error {
 
 	grpcHost := fs.String("grpc-host", raw.GRPCHost, "gRPC server host")
 	grpcPort := fs.String("grpc-port", raw.GRPCPort, "gRPC server port")
+	metricsHost := fs.String("metrics-host", raw.MetricsHost, "Prometheus metrics HTTP host")
+	metricsPort := fs.String("metrics-port", raw.MetricsPort, "Prometheus metrics HTTP port")
 	dbDSN := fs.String("db-dsn", raw.DBDSN, "PostgreSQL DSN")
 	logLevel := fs.String("log-level", raw.LogLevel, "log level (debug, info, warn, error)")
 	logFormat := fs.String("log-format", raw.LogFormat, "log format (json, text)")
@@ -78,6 +86,8 @@ func parseFlags(raw *rawConfig) error {
 
 	raw.GRPCHost = *grpcHost
 	raw.GRPCPort = *grpcPort
+	raw.MetricsHost = *metricsHost
+	raw.MetricsPort = *metricsPort
 	raw.DBDSN = *dbDSN
 	raw.LogLevel = *logLevel
 	raw.LogFormat = *logFormat
@@ -109,6 +119,8 @@ func convert(raw rawConfig) (*Config, error) {
 	return &Config{
 		GRPCHost:     raw.GRPCHost,
 		GRPCPort:     raw.GRPCPort,
+		MetricsHost:  raw.MetricsHost,
+		MetricsPort:  raw.MetricsPort,
 		DBDSN:        raw.DBDSN,
 		LogLevel:     level,
 		LogFormat:    format,
