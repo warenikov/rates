@@ -1,5 +1,6 @@
 # Binaries
 bin/
+rates
 *.exe
 *.exe~
 *.dll
