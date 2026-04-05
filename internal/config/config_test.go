@@ -10,6 +10,7 @@ import (
 	"go.uber.org/zap/zapcore"
 
 	"github.com/warenikov/rates/internal/config"
+	"github.com/warenikov/rates/internal/logger"
 )
 
 func TestLoad(t *testing.T) {
@@ -27,6 +28,7 @@ func TestLoad(t *testing.T) {
 				GRPCPort:     "50051",
 				DBDSN:        "postgres://rates:rates@localhost:5432/rates?sslmode=disable",
 				LogLevel:     zapcore.InfoLevel,
+				LogFormat:    logger.FormatJSON,
 				FetchTimeout: 5 * time.Second,
 			},
 		},
@@ -37,6 +39,7 @@ func TestLoad(t *testing.T) {
 				"GRPC_PORT":     "9090",
 				"DB_DSN":        "postgres://user:pass@db:5432/mydb?sslmode=disable",
 				"LOG_LEVEL":     "debug",
+				"LOG_FORMAT":    "text",
 				"FETCH_TIMEOUT": "10s",
 			},
 			want: &config.Config{
@@ -44,6 +47,7 @@ func TestLoad(t *testing.T) {
 				GRPCPort:     "9090",
 				DBDSN:        "postgres://user:pass@db:5432/mydb?sslmode=disable",
 				LogLevel:     zapcore.DebugLevel,
+				LogFormat:    logger.FormatText,
 				FetchTimeout: 10 * time.Second,
 			},
 		},
@@ -51,6 +55,11 @@ func TestLoad(t *testing.T) {
 			name:    "invalid log level returns error",
 			env:     map[string]string{"LOG_LEVEL": "superverbose"},
 			wantErr: config.ErrInvalidLogLevel,
+		},
+		{
+			name:    "invalid log format returns error",
+			env:     map[string]string{"LOG_FORMAT": "xml"},
+			wantErr: config.ErrInvalidLogFormat,
 		},
 		{
 			name:    "invalid fetch timeout returns error",
@@ -88,6 +97,7 @@ func TestLoad(t *testing.T) {
 			assert.Equal(t, tt.want.GRPCPort, cfg.GRPCPort)
 			assert.Equal(t, tt.want.DBDSN, cfg.DBDSN)
 			assert.Equal(t, tt.want.LogLevel, cfg.LogLevel)
+			assert.Equal(t, tt.want.LogFormat, cfg.LogFormat)
 			assert.Equal(t, tt.want.FetchTimeout, cfg.FetchTimeout)
 		})
 	}

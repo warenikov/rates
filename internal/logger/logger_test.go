@@ -1,6 +1,7 @@
 package logger_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -11,44 +12,53 @@ import (
 )
 
 func TestNew(t *testing.T) {
-	t.Parallel()
-
 	tests := []struct {
 		name    string
 		layer   string
 		level   zapcore.Level
-		wantErr bool
+		format  logger.Format
+		wantErr error
 	}{
 		{
-			name:  "repository layer info level",
-			layer: "repository",
-			level: zapcore.InfoLevel,
+			name:   "json format info level",
+			layer:  "repository",
+			level:  zapcore.InfoLevel,
+			format: logger.FormatJSON,
 		},
 		{
-			name:  "service layer debug level",
-			layer: "service",
-			level: zapcore.DebugLevel,
+			name:   "text format debug level",
+			layer:  "service",
+			level:  zapcore.DebugLevel,
+			format: logger.FormatText,
 		},
 		{
-			name:  "controller layer warn level",
-			layer: "controller",
-			level: zapcore.WarnLevel,
+			name:   "json format warn level",
+			layer:  "controller",
+			level:  zapcore.WarnLevel,
+			format: logger.FormatJSON,
 		},
 		{
-			name:  "empty layer name",
-			layer: "",
-			level: zapcore.InfoLevel,
+			name:   "text format error level",
+			layer:  "client",
+			level:  zapcore.ErrorLevel,
+			format: logger.FormatText,
+		},
+		{
+			name:    "unknown format returns error",
+			layer:   "main",
+			level:   zapcore.InfoLevel,
+			format:  logger.Format("xml"),
+			wantErr: logger.ErrUnknownFormat,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
+			log, err := logger.New(tt.layer, tt.level, tt.format)
 
-			log, err := logger.New(tt.layer, tt.level)
-
-			if tt.wantErr {
+			if tt.wantErr != nil {
 				require.Error(t, err)
+				assert.True(t, errors.Is(err, tt.wantErr), "expected %v, got %v", tt.wantErr, err)
 				return
 			}
 

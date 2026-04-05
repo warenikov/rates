@@ -9,12 +9,11 @@ import (
 )
 
 // Method defines the price calculation algorithm.
-type Method int
+type Method string
 
 const (
-	MethodUnspecified Method = iota
-	MethodTopN
-	MethodAvgNM
+	MethodTopN  Method = "topN"
+	MethodAvgNM Method = "avgNM"
 )
 
 // GrinexClient is the interface for fetching the order book.
@@ -52,24 +51,24 @@ func NewService(client GrinexClient, repo RateRepository, log *zap.Logger, fetch
 // GetRates fetches the order book, calculates ask/bid using the given method,
 // persists the result and returns the Rate.
 func (s *Service) GetRates(ctx context.Context, method Method, n, m int) (Rate, error) {
-	s.log.Debug("getting rates", zap.Int("method", int(method)), zap.Int("n", n), zap.Int("m", m))
+	s.log.Debug("getting rates", zap.String("method", string(method)), zap.Int("n", n), zap.Int("m", m))
 
 	fetchCtx, cancel := context.WithTimeout(ctx, s.fetchTimeout)
 	defer cancel()
 
 	asks, bids, timestamp, err := s.client.FetchOrderBook(fetchCtx)
 	if err != nil {
-		return Rate{}, fmt.Errorf("get rates (method=%d, n=%d, m=%d): %w: %w", method, n, m, ErrFetchFailed, err)
+		return Rate{}, fmt.Errorf("get rates (method=%s, n=%d, m=%d): %w: %w", method, n, m, ErrFetchFailed, err)
 	}
 
 	ask, err := s.calculate(asks, method, n, m)
 	if err != nil {
-		return Rate{}, fmt.Errorf("get rates ask (method=%d, n=%d, m=%d): %w: %w", method, n, m, ErrCalculationFailed, err)
+		return Rate{}, fmt.Errorf("get rates ask (method=%s, n=%d, m=%d): %w: %w", method, n, m, ErrCalculationFailed, err)
 	}
 
 	bid, err := s.calculate(bids, method, n, m)
 	if err != nil {
-		return Rate{}, fmt.Errorf("get rates bid (method=%d, n=%d, m=%d): %w: %w", method, n, m, ErrCalculationFailed, err)
+		return Rate{}, fmt.Errorf("get rates bid (method=%s, n=%d, m=%d): %w: %w", method, n, m, ErrCalculationFailed, err)
 	}
 
 	rate := Rate{
@@ -83,9 +82,9 @@ func (s *Service) GetRates(ctx context.Context, method Method, n, m int) (Rate, 
 	}
 
 	s.log.Info("rates calculated and saved",
+		zap.String("method", string(method)),
 		zap.Float64("ask", ask),
 		zap.Float64("bid", bid),
-		zap.Int64("method", int64(method)),
 		zap.Int64("timestamp", timestamp),
 	)
 
@@ -99,6 +98,6 @@ func (s *Service) calculate(prices []string, method Method, n, m int) (float64, 
 	case MethodAvgNM:
 		return avgNM(prices, n, m)
 	default:
-		return 0, fmt.Errorf("calculate (method=%d): %w", method, ErrUnknownMethod)
+		return 0, fmt.Errorf("calculate (method=%s): %w", method, ErrUnknownMethod)
 	}
 }

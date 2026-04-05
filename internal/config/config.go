@@ -7,6 +7,8 @@ import (
 
 	"github.com/caarlos0/env/v11"
 	"go.uber.org/zap/zapcore"
+
+	"github.com/warenikov/rates/internal/logger"
 )
 
 // Config holds all application configuration parameters.
@@ -16,6 +18,7 @@ type Config struct {
 	GRPCPort     string
 	DBDSN        string
 	LogLevel     zapcore.Level
+	LogFormat    logger.Format
 	FetchTimeout time.Duration
 }
 
@@ -25,6 +28,7 @@ type rawConfig struct {
 	GRPCPort     string `env:"GRPC_PORT"`
 	DBDSN        string `env:"DB_DSN"`
 	LogLevel     string `env:"LOG_LEVEL"`
+	LogFormat    string `env:"LOG_FORMAT"`
 	FetchTimeout string `env:"FETCH_TIMEOUT"`
 }
 
@@ -36,6 +40,7 @@ func defaults() rawConfig {
 		GRPCPort:     "50051",
 		DBDSN:        "postgres://rates:rates@localhost:5432/rates?sslmode=disable",
 		LogLevel:     "info",
+		LogFormat:    "json",
 		FetchTimeout: "5s",
 	}
 }
@@ -64,6 +69,7 @@ func parseFlags(raw *rawConfig) error {
 	grpcPort := fs.String("grpc-port", raw.GRPCPort, "gRPC server port")
 	dbDSN := fs.String("db-dsn", raw.DBDSN, "PostgreSQL DSN")
 	logLevel := fs.String("log-level", raw.LogLevel, "log level (debug, info, warn, error)")
+	logFormat := fs.String("log-format", raw.LogFormat, "log format (json, text)")
 	fetchTimeout := fs.String("fetch-timeout", raw.FetchTimeout, "Grinex HTTP fetch timeout (e.g. 5s, 500ms)")
 
 	if err := fs.Parse(flag.Args()); err != nil {
@@ -74,6 +80,7 @@ func parseFlags(raw *rawConfig) error {
 	raw.GRPCPort = *grpcPort
 	raw.DBDSN = *dbDSN
 	raw.LogLevel = *logLevel
+	raw.LogFormat = *logFormat
 	raw.FetchTimeout = *fetchTimeout
 
 	return nil
@@ -84,6 +91,11 @@ func convert(raw rawConfig) (*Config, error) {
 	level, err := zapcore.ParseLevel(raw.LogLevel)
 	if err != nil {
 		return nil, fmt.Errorf("load config: parse log level (value=%q): %w", raw.LogLevel, ErrInvalidLogLevel)
+	}
+
+	format, err := parseFormat(raw.LogFormat)
+	if err != nil {
+		return nil, fmt.Errorf("load config: parse log format (value=%q): %w", raw.LogFormat, ErrInvalidLogFormat)
 	}
 
 	timeout, err := time.ParseDuration(raw.FetchTimeout)
@@ -99,6 +111,17 @@ func convert(raw rawConfig) (*Config, error) {
 		GRPCPort:     raw.GRPCPort,
 		DBDSN:        raw.DBDSN,
 		LogLevel:     level,
+		LogFormat:    format,
 		FetchTimeout: timeout,
 	}, nil
+}
+
+// parseFormat converts a string to logger.Format.
+func parseFormat(s string) (logger.Format, error) {
+	switch logger.Format(s) {
+	case logger.FormatJSON, logger.FormatText:
+		return logger.Format(s), nil
+	default:
+		return "", fmt.Errorf("unknown format %q", s)
+	}
 }

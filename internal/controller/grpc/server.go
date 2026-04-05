@@ -59,6 +59,6 @@ func toServiceMethod(m ratesv1.CalculationMethod) (svcrates.Method, error) {
 	case ratesv1.CalculationMethod_CALCULATION_METHOD_AVG_N_M:
 		return svcrates.MethodAvgNM, nil
 	default:
-		return svcrates.MethodUnspecified, fmt.Errorf("toServiceMethod (method=%v): %w", m, svcrates.ErrUnknownMethod)
+		return "", fmt.Errorf("toServiceMethod (method=%v): %w", m, svcrates.ErrUnknownMethod)
 	}
 }

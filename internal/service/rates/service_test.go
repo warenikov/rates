@@ -94,7 +94,7 @@ func TestService_GetRates(t *testing.T) {
 		},
 		{
 			name:   "unknown method",
-			method: rates.MethodUnspecified,
+			method: rates.Method("unknown"),
 			setupMock: func(c *mockGrinexClient, r *mockRateRepository) {
 				asks, bids, ts := defaultBook()
 				c.On("FetchOrderBook", mock.Anything).Return(asks, bids, ts, nil)
