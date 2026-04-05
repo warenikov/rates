@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rates_postgres
+    environment:
+      POSTGRES_DB: rates
+      POSTGRES_USER: rates
+      POSTGRES_PASSWORD: rates
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./volumes/postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rates -d rates"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  rates:
+    build: .
+    container_name: rates_app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GRPC_HOST: 0.0.0.0
+      GRPC_PORT: 50051
+      DB_DSN: postgres://rates:rates@postgres:5432/rates?sslmode=disable
+      LOG_LEVEL: info
+      LOG_FORMAT: json
+      FETCH_TIMEOUT: 5s
+    ports:
+      - "50051:50051"
+    restart: unless-stopped
