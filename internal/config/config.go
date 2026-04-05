@@ -14,26 +14,30 @@ import (
 // Config holds all application configuration parameters.
 // Resolution order: defaults → env variables → flags.
 type Config struct {
-	GRPCHost     string
-	GRPCPort     string
-	MetricsHost  string
-	MetricsPort  string
-	DBDSN        string
-	LogLevel     zapcore.Level
-	LogFormat    logger.Format
-	FetchTimeout time.Duration
+	GRPCHost         string
+	GRPCPort         string
+	MetricsHost      string
+	MetricsPort      string
+	DBDSN            string
+	LogLevel         zapcore.Level
+	LogFormat        logger.Format
+	FetchTimeout     time.Duration
+	TracingEnabled   bool
+	TracingEndpoint  string
 }
 
 // rawConfig is used for env parsing — string fields allow custom validation.
 type rawConfig struct {
-	GRPCHost     string `env:"GRPC_HOST"`
-	GRPCPort     string `env:"GRPC_PORT"`
-	MetricsHost  string `env:"METRICS_HOST"`
-	MetricsPort  string `env:"METRICS_PORT"`
-	DBDSN        string `env:"DB_DSN"`
-	LogLevel     string `env:"LOG_LEVEL"`
-	LogFormat    string `env:"LOG_FORMAT"`
-	FetchTimeout string `env:"FETCH_TIMEOUT"`
+	GRPCHost        string `env:"GRPC_HOST"`
+	GRPCPort        string `env:"GRPC_PORT"`
+	MetricsHost     string `env:"METRICS_HOST"`
+	MetricsPort     string `env:"METRICS_PORT"`
+	DBDSN           string `env:"DB_DSN"`
+	LogLevel        string `env:"LOG_LEVEL"`
+	LogFormat       string `env:"LOG_FORMAT"`
+	FetchTimeout    string `env:"FETCH_TIMEOUT"`
+	TracingEnabled  bool   `env:"TRACING_ENABLED"`
+	TracingEndpoint string `env:"TRACING_ENDPOINT"`
 }
 
 // defaults returns a rawConfig pre-filled with hardcoded default values.
@@ -44,10 +48,12 @@ func defaults() rawConfig {
 		GRPCPort:     "50051",
 		MetricsHost:  "0.0.0.0",
 		MetricsPort:  "9090",
-		DBDSN:        "postgres://rates:rates@localhost:5432/rates?sslmode=disable",
-		LogLevel:     "info",
-		LogFormat:    "json",
-		FetchTimeout: "5s",
+		DBDSN:           "postgres://rates:rates@localhost:5432/rates?sslmode=disable",
+		LogLevel:        "info",
+		LogFormat:       "json",
+		FetchTimeout:    "5s",
+		TracingEnabled:  false,
+		TracingEndpoint: "http://localhost:4318",
 	}
 }
 
@@ -79,6 +85,8 @@ func parseFlags(raw *rawConfig) error {
 	logLevel := fs.String("log-level", raw.LogLevel, "log level (debug, info, warn, error)")
 	logFormat := fs.String("log-format", raw.LogFormat, "log format (json, text)")
 	fetchTimeout := fs.String("fetch-timeout", raw.FetchTimeout, "Grinex HTTP fetch timeout (e.g. 5s, 500ms)")
+	tracingEnabled := fs.Bool("tracing-enabled", raw.TracingEnabled, "enable OpenTelemetry tracing")
+	tracingEndpoint := fs.String("tracing-endpoint", raw.TracingEndpoint, "OTLP HTTP collector endpoint")
 
 	if err := fs.Parse(flag.Args()); err != nil {
 		return fmt.Errorf("parse flags: %w", err)
@@ -92,6 +100,8 @@ func parseFlags(raw *rawConfig) error {
 	raw.LogLevel = *logLevel
 	raw.LogFormat = *logFormat
 	raw.FetchTimeout = *fetchTimeout
+	raw.TracingEnabled = *tracingEnabled
+	raw.TracingEndpoint = *tracingEndpoint
 
 	return nil
 }
@@ -117,14 +127,16 @@ func convert(raw rawConfig) (*Config, error) {
 	}
 
 	return &Config{
-		GRPCHost:     raw.GRPCHost,
-		GRPCPort:     raw.GRPCPort,
-		MetricsHost:  raw.MetricsHost,
-		MetricsPort:  raw.MetricsPort,
-		DBDSN:        raw.DBDSN,
-		LogLevel:     level,
-		LogFormat:    format,
-		FetchTimeout: timeout,
+		GRPCHost:        raw.GRPCHost,
+		GRPCPort:        raw.GRPCPort,
+		MetricsHost:     raw.MetricsHost,
+		MetricsPort:     raw.MetricsPort,
+		DBDSN:           raw.DBDSN,
+		LogLevel:        level,
+		LogFormat:       format,
+		FetchTimeout:    timeout,
+		TracingEnabled:  raw.TracingEnabled,
+		TracingEndpoint: raw.TracingEndpoint,
 	}, nil
 }
 

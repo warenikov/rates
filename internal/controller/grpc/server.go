@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/status"
@@ -27,8 +28,13 @@ type Server struct {
 }
 
 // NewServer creates a new gRPC Server and registers it.
-func NewServer(svc RateService, log *zap.Logger) *grpc.Server {
-	srv := grpc.NewServer(grpc.UnaryInterceptor(metricsInterceptor))
+// When tracingEnabled is true, an OTel stats handler is added alongside the metrics interceptor.
+func NewServer(svc RateService, log *zap.Logger, tracingEnabled bool) *grpc.Server {
+	opts := []grpc.ServerOption{grpc.UnaryInterceptor(metricsInterceptor)}
+	if tracingEnabled {
+		opts = append(opts, grpc.StatsHandler(otelgrpc.NewServerHandler()))
+	}
+	srv := grpc.NewServer(opts...)
 	ratesv1.RegisterRatesServiceServer(srv, &Server{svc: svc, log: log})
 	return srv
 }

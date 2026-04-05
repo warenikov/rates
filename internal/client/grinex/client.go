@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/go-resty/resty/v2"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 	"go.uber.org/zap"
 
 	"github.com/warenikov/rates/internal/metrics"
@@ -44,6 +46,9 @@ func NewTestClient(http *resty.Client, url string, log *zap.Logger) *Client {
 func (c *Client) FetchOrderBook(ctx context.Context) (asks []string, bids []string, timestamp int64, err error) {
 	c.log.Debug("fetching order book", zap.String("url", c.baseURL))
 
+	ctx, span := otel.Tracer("grinex").Start(ctx, "FetchOrderBook")
+	defer span.End()
+
 	start := time.Now()
 	var resp orderBookResponse
 	r, restyErr := c.http.R().
@@ -54,14 +59,18 @@ func (c *Client) FetchOrderBook(ctx context.Context) (asks []string, bids []stri
 	metrics.GrinexRequestDuration.Observe(time.Since(start).Seconds())
 
 	if restyErr != nil {
+		span.RecordError(restyErr)
+		span.SetStatus(codes.Error, restyErr.Error())
 		metrics.GrinexRequestsTotal.WithLabelValues("error").Inc()
 		return nil, nil, 0, fmt.Errorf("fetch order book (url=%s): %w", c.baseURL, ErrRequest)
 	}
 	if r.IsError() {
+		span.SetStatus(codes.Error, r.Status())
 		metrics.GrinexRequestsTotal.WithLabelValues("error").Inc()
 		return nil, nil, 0, fmt.Errorf("fetch order book (url=%s, status=%d): %w", c.baseURL, r.StatusCode(), ErrRequest)
 	}
 	if len(resp.Asks) == 0 || len(resp.Bids) == 0 {
+		span.SetStatus(codes.Error, ErrInvalidResponse.Error())
 		metrics.GrinexRequestsTotal.WithLabelValues("error").Inc()
 		return nil, nil, 0, fmt.Errorf("fetch order book (url=%s): %w", c.baseURL, ErrInvalidResponse)
 	}

@@ -39,7 +39,7 @@ func newTestServer(t *testing.T, svc *mockRateService) ratesv1.RatesServiceClien
 	const bufSize = 1024 * 1024
 	lis := bufconn.Listen(bufSize)
 
-	srv := grpcctrl.NewServer(svc, zap.NewNop())
+	srv := grpcctrl.NewServer(svc, zap.NewNop(), false)
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(srv.GracefulStop)
 
