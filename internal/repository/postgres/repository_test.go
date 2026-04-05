@@ -1,6 +1,7 @@
 package postgres_test
 
 import (
+	"context"
 	"errors"
 	"regexp"
 	"testing"
@@ -74,7 +75,7 @@ func TestRepository_Save(t *testing.T) {
 			tt.setupMock(mock, tt.rate)
 
 			repo := postgresrepo.NewRepository(db, zap.NewNop())
-			err := repo.Save(tt.rate)
+			err := repo.Save(context.Background(), tt.rate)
 
 			if tt.wantErr != nil {
 				require.Error(t, err)

@@ -1,8 +1,10 @@
 package rates_test
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -17,15 +19,15 @@ import (
 
 type mockGrinexClient struct{ mock.Mock }
 
-func (m *mockGrinexClient) FetchOrderBook() ([]string, []string, int64, error) {
-	args := m.Called()
+func (m *mockGrinexClient) FetchOrderBook(ctx context.Context) ([]string, []string, int64, error) {
+	args := m.Called(ctx)
 	return args.Get(0).([]string), args.Get(1).([]string), args.Get(2).(int64), args.Error(3)
 }
 
 type mockRateRepository struct{ mock.Mock }
 
-func (m *mockRateRepository) Save(rate rates.Rate) error {
-	return m.Called(rate).Error(0)
+func (m *mockRateRepository) Save(ctx context.Context, rate rates.Rate) error {
+	return m.Called(ctx, rate).Error(0)
 }
 
 // --- helpers ---
@@ -37,7 +39,7 @@ func defaultBook() ([]string, []string, int64) {
 }
 
 func newService(client *mockGrinexClient, repo *mockRateRepository) *rates.Service {
-	return rates.NewService(client, repo, zap.NewNop())
+	return rates.NewService(client, repo, zap.NewNop(), 5*time.Second)
 }
 
 // --- tests ---
@@ -60,8 +62,8 @@ func TestService_GetRates(t *testing.T) {
 			n:      0,
 			setupMock: func(c *mockGrinexClient, r *mockRateRepository) {
 				asks, bids, ts := defaultBook()
-				c.On("FetchOrderBook").Return(asks, bids, ts, nil)
-				r.On("Save", rates.Rate{Ask: 80.91, Bid: 80.90, Timestamp: 1775387540}).Return(nil)
+				c.On("FetchOrderBook", mock.Anything).Return(asks, bids, ts, nil)
+				r.On("Save", mock.Anything, rates.Rate{Ask: 80.91, Bid: 80.90, Timestamp: 1775387540}).Return(nil)
 			},
 			want: rates.Rate{Ask: 80.91, Bid: 80.90, Timestamp: 1775387540},
 		},
@@ -72,10 +74,10 @@ func TestService_GetRates(t *testing.T) {
 			m:      2,
 			setupMock: func(c *mockGrinexClient, r *mockRateRepository) {
 				asks, bids, ts := defaultBook()
-				c.On("FetchOrderBook").Return(asks, bids, ts, nil)
+				c.On("FetchOrderBook", mock.Anything).Return(asks, bids, ts, nil)
 				// ask avg: (80.91+81.00+81.50)/3 = 81.1367
 				// bid avg: (80.90+80.85+80.80)/3 = 80.85
-				r.On("Save", mock.MatchedBy(func(rate rates.Rate) bool {
+				r.On("Save", mock.Anything, mock.MatchedBy(func(rate rates.Rate) bool {
 					return rate.Timestamp == 1775387540
 				})).Return(nil)
 			},
@@ -86,7 +88,7 @@ func TestService_GetRates(t *testing.T) {
 			method: rates.MethodTopN,
 			n:      0,
 			setupMock: func(c *mockGrinexClient, r *mockRateRepository) {
-				c.On("FetchOrderBook").Return([]string{}, []string{}, int64(0), grinex.ErrRequest)
+				c.On("FetchOrderBook", mock.Anything).Return([]string{}, []string{}, int64(0), grinex.ErrRequest)
 			},
 			wantErr: rates.ErrFetchFailed,
 		},
@@ -95,7 +97,7 @@ func TestService_GetRates(t *testing.T) {
 			method: rates.MethodUnspecified,
 			setupMock: func(c *mockGrinexClient, r *mockRateRepository) {
 				asks, bids, ts := defaultBook()
-				c.On("FetchOrderBook").Return(asks, bids, ts, nil)
+				c.On("FetchOrderBook", mock.Anything).Return(asks, bids, ts, nil)
 			},
 			wantErr: rates.ErrCalculationFailed,
 		},
@@ -105,8 +107,8 @@ func TestService_GetRates(t *testing.T) {
 			n:      0,
 			setupMock: func(c *mockGrinexClient, r *mockRateRepository) {
 				asks, bids, ts := defaultBook()
-				c.On("FetchOrderBook").Return(asks, bids, ts, nil)
-				r.On("Save", mock.Anything).Return(errors.New("db error"))
+				c.On("FetchOrderBook", mock.Anything).Return(asks, bids, ts, nil)
+				r.On("Save", mock.Anything, mock.Anything).Return(errors.New("db error"))
 			},
 			wantErr: rates.ErrSaveFailed,
 		},
@@ -116,7 +118,7 @@ func TestService_GetRates(t *testing.T) {
 			n:      99,
 			setupMock: func(c *mockGrinexClient, r *mockRateRepository) {
 				asks, bids, ts := defaultBook()
-				c.On("FetchOrderBook").Return(asks, bids, ts, nil)
+				c.On("FetchOrderBook", mock.Anything).Return(asks, bids, ts, nil)
 			},
 			wantErr: rates.ErrCalculationFailed,
 		},
@@ -131,7 +133,7 @@ func TestService_GetRates(t *testing.T) {
 			tt.setupMock(client, repo)
 
 			svc := newService(client, repo)
-			got, err := svc.GetRates(tt.method, tt.n, tt.m)
+			got, err := svc.GetRates(context.Background(), tt.method, tt.n, tt.m)
 
 			if tt.wantErr != nil {
 				require.Error(t, err)

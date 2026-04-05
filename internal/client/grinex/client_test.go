@@ -1,6 +1,7 @@
 package grinex_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -96,7 +97,7 @@ func TestClient_FetchOrderBook(t *testing.T) {
 			t.Parallel()
 
 			client := newTestClient(t, tt.handler)
-			asks, bids, ts, err := client.FetchOrderBook()
+			asks, bids, ts, err := client.FetchOrderBook(context.Background())
 
 			if tt.wantErr != nil {
 				require.Error(t, err)

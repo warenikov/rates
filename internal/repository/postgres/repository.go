@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -22,7 +23,7 @@ func NewRepository(db *gorm.DB, log *zap.Logger) *Repository {
 }
 
 // Save persists a Rate to the database.
-func (r *Repository) Save(rate rates.Rate) error {
+func (r *Repository) Save(ctx context.Context, rate rates.Rate) error {
 	r.log.Debug("saving rate",
 		zap.Float64("ask", rate.Ask),
 		zap.Float64("bid", rate.Bid),
@@ -35,7 +36,7 @@ func (r *Repository) Save(rate rates.Rate) error {
 		RateAt: time.Unix(rate.Timestamp, 0).UTC(),
 	}
 
-	if err := r.db.Create(&model).Error; err != nil {
+	if err := r.db.WithContext(ctx).Create(&model).Error; err != nil {
 		return fmt.Errorf("save rate (ask=%f, bid=%f, ts=%d): %w", rate.Ask, rate.Bid, rate.Timestamp, ErrSaveFailed)
 	}
 

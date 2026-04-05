@@ -1,6 +1,7 @@
 package grinex
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/go-resty/resty/v2"
@@ -37,11 +38,12 @@ func NewTestClient(http *resty.Client, url string, log *zap.Logger) *Client {
 
 // FetchOrderBook fetches the current order book from Grinex API.
 // Returns raw price strings as received from the exchange.
-func (c *Client) FetchOrderBook() (asks []string, bids []string, timestamp int64, err error) {
+func (c *Client) FetchOrderBook(ctx context.Context) (asks []string, bids []string, timestamp int64, err error) {
 	c.log.Debug("fetching order book", zap.String("url", c.baseURL))
 
 	var resp orderBookResponse
 	r, restyErr := c.http.R().
+		SetContext(ctx).
 		SetResult(&resp).
 		Get(c.baseURL)
 	if restyErr != nil {
