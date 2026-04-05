@@ -1,0 +1,76 @@
+package grinex
+
+import (
+	"fmt"
+
+	"github.com/go-resty/resty/v2"
+	"go.uber.org/zap"
+)
+
+const defaultURL = "https://grinex.io/api/v1/spot/depth?symbol=usdta7a5"
+
+// Client fetches the USDT order book from the Grinex API.
+type Client struct {
+	http    *resty.Client
+	baseURL string
+	log     *zap.Logger
+}
+
+// NewClient creates a new Grinex HTTP client.
+func NewClient(log *zap.Logger) *Client {
+	return &Client{
+		http:    resty.New(),
+		baseURL: defaultURL,
+		log:     log,
+	}
+}
+
+// NewTestClient creates a client with a custom resty instance and base URL.
+// Intended for use in tests only.
+func NewTestClient(http *resty.Client, url string, log *zap.Logger) *Client {
+	return &Client{
+		http:    http,
+		baseURL: url,
+		log:     log,
+	}
+}
+
+// FetchOrderBook fetches the current order book from Grinex API.
+func (c *Client) FetchOrderBook() (*OrderBook, error) {
+	c.log.Debug("fetching order book", zap.String("url", c.baseURL))
+
+	var resp orderBookResponse
+	r, err := c.http.R().
+		SetResult(&resp).
+		Get(c.baseURL)
+	if err != nil {
+		return nil, fmt.Errorf("fetch order book (url=%s): %w", c.baseURL, ErrRequest)
+	}
+	if r.IsError() {
+		return nil, fmt.Errorf("fetch order book (url=%s, status=%d): %w", c.baseURL, r.StatusCode(), ErrRequest)
+	}
+
+	if len(resp.Asks) == 0 || len(resp.Bids) == 0 {
+		return nil, fmt.Errorf("fetch order book (url=%s): %w", c.baseURL, ErrInvalidResponse)
+	}
+
+	book := &OrderBook{
+		Timestamp: resp.Timestamp,
+		Asks:      make([]string, len(resp.Asks)),
+		Bids:      make([]string, len(resp.Bids)),
+	}
+	for i, e := range resp.Asks {
+		book.Asks[i] = e.Price
+	}
+	for i, e := range resp.Bids {
+		book.Bids[i] = e.Price
+	}
+
+	c.log.Debug("order book fetched",
+		zap.Int("asks", len(book.Asks)),
+		zap.Int("bids", len(book.Bids)),
+		zap.Int64("timestamp", book.Timestamp),
+	)
+
+	return book, nil
+}
